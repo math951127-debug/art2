@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mai 아트 스튜디오: 스톱모션 (v3)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Gamja+Flower&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f3f4f6; overflow: hidden; }
+        .font-hand { font-family: 'Gamja Flower', cursive; }
+
+        /* Header & Steps */
+        .studio-header { height: 70px; background: white; border-bottom: 1px solid #e5e7eb; display: flex; align-items: center; padding: 0 24px; justify-content: space-between; z-index: 50; position: relative; }
+        .step-container { display: flex; align-items: center; gap: 8px; background: #f9fafb; padding: 6px; border-radius: 12px; border: 1px solid #e5e7eb; overflow-x: auto; }
+        .step-btn { 
+            padding: 6px 16px; border-radius: 8px; font-size: 12px; font-weight: 700; color: #9ca3af; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap;
+        }
+        .step-btn.active { background: white; color: #db2777; box-shadow: 0 2px 4px rgba(0,0,0,0.05); transform: translateY(-1px); }
+        
+        /* Layout */
+        .workspace { display: flex; height: calc(100vh - 70px); position: relative; }
+        .main-canvas { flex: 1; padding: 20px; overflow-y: auto; display: flex; justify-content: center; align-items: center; position: relative; }
+        
+        .view-panel { display: none; width: 100%; max-width: 1100px; height: 100%; flex-direction: column; }
+        .view-panel.active { display: flex; }
+
+        /* 1. Ask & Co-work (Idea Board - Slides) */
+        .board-wrapper { background: white; border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); flex: 1; position: relative; overflow: hidden; border: 1px solid #e5e7eb; background-image: radial-gradient(#e5e7eb 1px, transparent 1px); background-size: 20px 20px; }
+        .sticky { 
+            width: 200px; height: 200px; padding: 20px; position: absolute; font-family: 'Gamja Flower', cursive; font-size: 1.4rem; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; 
+            box-shadow: 4px 4px 10px rgba(0,0,0,0.1); transition: transform 0.2s; cursor: pointer;
+        }
+        .sticky:hover { transform: scale(1.1) rotate(0deg) !important; z-index: 10; }
+
+        /* 2. Reconstruct (Studio) */
+        .studio-monitor { background: #1e293b; border-radius: 12px; aspect-ratio: 16/9; margin-bottom: 16px; display: flex; align-items: center; justify-content: center; position: relative; color: #64748b; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+        .timeline { background: white; border-radius: 12px; padding: 16px; overflow-x: auto; display: flex; gap: 12px; border: 1px solid #e5e7eb; }
+        .frame { min-width: 120px; aspect-ratio: 4/3; background: #f1f5f9; border: 2px solid #cbd5e1; border-radius: 4px; display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; transition: all 0.2s; }
+        .frame:hover { border-color: #db2777; }
+        .frame.active { border-color: #db2777; box-shadow: 0 0 0 2px rgba(219, 39, 119, 0.2); }
+        .frame-num { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,0.5); color: white; font-size: 10px; padding: 1px 4px; border-radius: 2px; }
+
+        /* 3. Create (Note) */
+        .artist-note { background: white; padding: 40px; border-radius: 16px; border: 1px solid #e5e7eb; height: 100%; overflow-y: auto; }
+
+        /* Sidebar */
+        .sidebar { width: 320px; background: white; border-left: 1px solid #e5e7eb; display: flex; flex-direction: column; box-shadow: -4px 0 20px rgba(0,0,0,0.02); z-index: 40; transition: transform 0.3s ease; }
+        .chat-msg { padding: 12px; margin-bottom: 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; position: relative; word-break: keep-all; }
+        .chat-ai { background: #fdf2f8; color: #be185d; align-self: flex-start; border-bottom-left-radius: 2px; border: 1px solid #fce7f3; }
+        .chat-user { background: #f3f4f6; color: #374151; align-self: flex-end; border-bottom-right-radius: 2px; }
+        
+        .step-tag { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-bottom: 4px; text-transform: uppercase; }
+        .tag-ask { background: #ffedd5; color: #c2410c; }
+        .tag-cowork { background: #dbeafe; color: #1e40af; }
+        .tag-reconstruct { background: #dcfce7; color: #15803d; }
+        .tag-create { background: #f3e8ff; color: #7e22ce; }
+
+        /* Mobile Overlay */
+        .mobile-overlay { display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.5); z-index: 30; }
+        @media (max-width: 768px) {
+            .sidebar { position: absolute; top: 0; right: 0; bottom: 0; transform: translateX(100%); }
+            .sidebar.open { transform: translateX(0); }
+            .mobile-overlay.open { display: block; }
+            .studio-header { padding: 0 12px; }
+            .step-container { display: none; }
+        }
+        .mobile-step-bar { display: none; }
+        @media (max-width: 768px) { .mobile-step-bar { display: flex; } }
+    </style>
+</head>
+<body>
+
+    <header class="studio-header">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-pink-500 rounded-xl flex items-center justify-center text-white text-xl shadow-lg"><i class="fas fa-palette"></i></div>
+            <div>
+                <h1 class="font-bold text-gray-800 text-lg">Mai 아트 스튜디오</h1>
+                <p class="text-xs text-gray-500">스톱모션 프로젝트</p>
+            </div>
+        </div>
+
+        <!-- A-CRC Steps (Desktop) -->
+        <div class="step-container hidden md:flex">
+            <div class="step-btn step-1 active" onclick="setStep(1)">
+                <i class="fas fa-search"></i> 1. Ask (탐색)
+            </div>
+            <div class="step-btn step-2" onclick="setStep(2)">
+                <i class="fas fa-users"></i> 2. Co-work (기획)
+            </div>
+            <div class="step-btn step-3" onclick="setStep(3)">
+                <i class="fas fa-video"></i> 3. Reconstruct (제작)
+            </div>
+            <div class="step-btn step-4" onclick="setStep(4)">
+                <i class="fas fa-book"></i> 4. Create (성찰)
+            </div>
+        </div>
+
+        <button class="text-gray-400 hover:text-gray-600 md:hidden" onclick="toggleSidebar()">
+            <i class="fas fa-comment-dots text-xl"></i>
+        </button>
+    </header>
+
+    <!-- Mobile Step Bar -->
+    <div class="mobile-step-bar bg-white border-b border-gray-200 p-2 gap-2 overflow-x-auto">
+         <button onclick="setStep(1)" class="px-3 py-1 rounded-full bg-pink-100 text-pink-700 text-xs font-bold whitespace-nowrap">1. Ask</button>
+         <button onclick="setStep(2)" class="px-3 py-1 rounded-full bg-gray-100 text-gray-600 text-xs font-bold whitespace-nowrap">2. Co-work</button>
+         <button onclick="setStep(3)" class="px-3 py-1 rounded-full bg-gray-100 text-gray-600 text-xs font-bold whitespace-nowrap">3. Reconstruct</button>
+         <button onclick="setStep(4)" class="px-3 py-1 rounded-full bg-gray-100 text-gray-600 text-xs font-bold whitespace-nowrap">4. Create</button>
+    </div>
+
+    <div class="workspace">
+        <div class="main-canvas">
+            
+            <!-- 1. Ask View -->
+            <div id="view-1" class="view-panel active">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center gap-2"><i class="fas fa-question-circle text-orange-500"></i> 주제 탐색 (Ask)</h2>
+                <div class="board-wrapper">
+                    <div class="absolute top-4 left-4 text-xs text-gray-400"><i class="fab fa-google"></i> Google Slides</div>
+                    <div class="sticky bg-yellow-100 text-yellow-800 top-20 left-10 -rotate-2 shadow-lg" onclick="askMai('주제 고민')">
+                        <p>"어떤 이야기를 만들까?"</p>
+                        <span class="text-xs text-gray-500 mt-2 block">(클릭하여 Mai에게 묻기)</span>
+                    </div>
+                    <div class="sticky bg-white border-2 border-pink-300 text-pink-600 top-32 left-10 md:left-60 rotate-3 shadow-lg">
+                        <i class="fas fa-robot mb-2 text-2xl"></i>
+                        <p>Mai: 환경 보호를 주제로 하는 건 어때요?</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Co-work View -->
+            <div id="view-2" class="view-panel">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center gap-2"><i class="fas fa-pencil-ruler text-blue-500"></i> 캐릭터 기획 (Co-work)</h2>
+                <div class="board-wrapper bg-blue-50">
+                    <div class="absolute top-4 left-4 text-xs text-gray-400"><i class="fab fa-google"></i> Google Slides</div>
+                     <div class="absolute top-10 left-10 bg-white p-3 rounded shadow text-sm text-gray-600 z-10 border-l-4 border-blue-500">
+                        <span class="font-bold text-blue-600">Mai의 제안:</span> 캐릭터의 감정을 잘 표현하려면 '점토(Clay)' 재료가 좋아요!
+                     </div>
+                     <div class="sticky bg-green-100 text-green-800 top-40 left-20 rotate-1" onclick="askMai('캐릭터 설정')">
+                         <p>주인공: 꼬마 북극곰</p>
+                     </div>
+                     <div class="sticky bg-orange-100 text-orange-800 top-40 left-80 -rotate-1">
+                         <p>재료: 지점토, 재활용 뚜껑</p>
+                     </div>
+                </div>
+            </div>
+
+            <!-- 3. Reconstruct View -->
+            <div id="view-3" class="view-panel">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center gap-2"><i class="fas fa-film text-green-500"></i> 프레임 편집 (Reconstruct)</h2>
+                <div class="studio-monitor">
+                    <div class="text-center">
+                        <i class="fas fa-play-circle text-6xl text-pink-500 hover:scale-110 transition cursor-pointer"></i>
+                        <p class="mt-4 font-mono">00:00:05 / 12 FPS</p>
+                    </div>
+                </div>
+                <div class="timeline">
+                    <div class="frame active"><span class="frame-num">1</span><i class="fas fa-circle text-gray-400"></i></div>
+                    <div class="frame"><span class="frame-num">2</span><i class="fas fa-circle text-gray-400" style="transform:translateX(5px)"></i></div>
+                    <!-- Interactive Frame -->
+                    <div class="frame border-dashed border-pink-400 bg-pink-50" onclick="askMai('중간 동작 추가')">
+                        <span class="frame-num">3 (보완 필요)</span>
+                        <div class="flex flex-col items-center text-pink-400">
+                            <i class="fas fa-plus mb-1"></i>
+                            <span class="text-[10px]">클릭하여 생성</span>
+                        </div>
+                    </div>
+                    <div class="frame"><span class="frame-num">4</span><i class="fas fa-circle text-gray-400" style="transform:translateX(10px)"></i></div>
+                    <div class="frame"><span class="frame-num">5</span><i class="fas fa-circle text-gray-400" style="transform:translateX(15px)"></i></div>
+                </div>
+                <div class="mt-4 bg-green-50 p-3 rounded border border-green-200 text-sm text-green-800">
+                    <i class="fas fa-check-circle"></i> <strong>Reconstruct Check:</strong> 2번과 4번 프레임 사이가 끊겨 보여요. 3번 위치를 클릭하여 중간 동작을 추가해 보세요.
+                </div>
+            </div>
+
+            <!-- 4. Create View -->
+            <div id="view-4" class="view-panel">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4 flex items-center gap-2"><i class="fas fa-feather-alt text-purple-500"></i> 작가 노트 (Create)</h2>
+                <div class="artist-note">
+                    <div class="flex justify-between items-center mb-6 border-b pb-2">
+                         <h3 class="text-xl font-bold">작품명: 사라지는 얼음조각</h3>
+                         <span class="text-xs text-gray-400"><i class="fab fa-google"></i> Google Docs</span>
+                    </div>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-bold text-gray-600 mb-1">기획 의도</label>
+                            <textarea class="w-full p-3 border rounded bg-gray-50 h-20 text-sm resize-none" readonly>지구 온난화의 심각성을 북극곰의 시선에서 표현하고 싶었습니다.</textarea>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded border border-purple-100">
+                            <label class="block text-sm font-bold text-purple-800 mb-2">AI 리터러시 (협업 기록)</label>
+                            <div class="flex items-start gap-2 text-sm text-purple-700">
+                                <input type="checkbox" checked disabled class="mt-1">
+                                <span>주제 선정 시 Mai의 브레인스토밍 도움을 받음.</span>
+                            </div>
+                            <div class="flex items-start gap-2 text-sm text-purple-700 mt-1">
+                                <input type="checkbox" checked disabled class="mt-1">
+                                <span>움직임이 부자연스러운 구간을 Mai의 조언을 듣고 직접 수정함.</span>
+                            </div>
+                        </div>
+                        <button class="w-full bg-pink-600 text-white py-3 rounded-lg font-bold hover:bg-pink-700 transition shadow">최종 작품 제출</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="mobile-overlay" class="mobile-overlay" onclick="toggleSidebar()"></div>
+
+        <!-- Sidebar -->
+        <aside id="chat-sidebar" class="sidebar">
+            <div class="h-16 border-b border-gray-200 flex items-center gap-3 px-4 bg-gray-50">
+                <div class="w-8 h-8 bg-gradient-to-tr from-pink-500 to-purple-600 rounded-full flex items-center justify-center text-white text-xs font-bold">Mai</div>
+                <div>
+                    <h3 class="font-bold text-gray-800 text-sm">Mai 아트 멘토</h3>
+                    <p class="text-[10px] text-green-600 flex items-center gap-1"><span class="w-1.5 h-1.5 bg-green-500 rounded-full"></span> Online</p>
+                </div>
+                <button class="ml-auto md:hidden text-gray-400" onclick="toggleSidebar()"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="chat-box" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3 bg-white">
+                <!-- Chat Added via JS -->
+            </div>
+            <div class="p-4 border-t border-gray-200 bg-white">
+                <div class="relative">
+                    <input type="text" id="chat-input" placeholder="질문하기... (Enter)" class="w-full bg-gray-100 text-sm rounded-full px-4 py-2 pr-10 focus:outline-none focus:ring-2 focus:ring-pink-300" onkeypress="if(event.key==='Enter') sendUserMessage()">
+                    <button onclick="sendUserMessage()" class="absolute right-2 top-1.5 w-7 h-7 bg-pink-500 rounded-full text-white flex items-center justify-center hover:bg-pink-600 transition"><i class="fas fa-arrow-up text-xs"></i></button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        const steps = {
+            1: { msg: "안녕하세요! <strong>스톱모션</strong> 프로젝트를 시작해봐요. 어떤 이야기를 하고 싶나요? (Ask)", tag: "1. ASK" },
+            2: { msg: "좋은 주제예요! 🎨 캐릭터는 어떤 재료로 만들까요? <strong>점토</strong>는 수정하기 쉬워서 스톱모션에 딱이에요. (Co-work)", tag: "2. CO-WORK" },
+            3: { msg: "촬영 중이군요! 📸 잠깐, <strong>2번과 4번 프레임</strong> 사이가 너무 급격해요. 3번 빈칸을 눌러 중간 동작을 넣어볼까요? (Reconstruct)", tag: "3. RECONSTRUCT" },
+            4: { msg: "멋진 작품이 완성되었네요! 🎉 이제 <strong>작가 노트</strong>에 우리의 협업 과정을 기록해 주세요. (Create)", tag: "4. CREATE" }
+        };
+
+        function setStep(n) {
+            // Desktop UI Update
+            document.querySelectorAll('.step-btn').forEach(el => el.classList.remove('active'));
+            const deskBtn = document.querySelector(`.step-${n}`);
+            if(deskBtn) deskBtn.classList.add('active');
+
+            // View Update
+            document.querySelectorAll('.view-panel').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${n}`).classList.add('active');
+
+            // Chat Update
+            addChat(n);
+        }
+
+        function addChat(n) {
+            const box = document.getElementById('chat-box');
+            const data = steps[n];
+            
+            let colorClass = '';
+            if(n===1) colorClass='tag-ask';
+            if(n===2) colorClass='tag-cowork';
+            if(n===3) colorClass='tag-reconstruct';
+            if(n===4) colorClass='tag-create';
+
+            const div = document.createElement('div');
+            div.className = 'chat-msg chat-ai';
+            div.innerHTML = `<span class="step-tag ${colorClass}">${data.tag}</span><p>${data.msg}</p>`;
+            
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Interactive Functions
+        function askMai(topic) {
+            const box = document.getElementById('chat-box');
+            const uDiv = document.createElement('div');
+            uDiv.className = 'chat-msg chat-user';
+            
+            let question = "";
+            if(topic === '주제 고민') question = "어떤 이야기를 만들어야 할지 모르겠어.";
+            else if(topic === '캐릭터 설정') question = "북극곰 캐릭터는 어떻게 만드는 게 좋을까?";
+            else if(topic === '중간 동작 추가') question = "3번 프레임이 비어있는데 어떻게 채워야 자연스러워?";
+            
+            uDiv.innerHTML = question;
+            box.appendChild(uDiv);
+            box.scrollTop = box.scrollHeight;
+
+            // AI Reply
+            setTimeout(() => {
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'chat-msg chat-ai';
+                let reply = "";
+                let badge = "";
+                let colorClass = "";
+                
+                if(topic === '주제 고민') {
+                    reply = "최근 이슈가 되는 <strong>환경 문제</strong>는 어때요? 북극곰이나 플라스틱 섬 이야기를 다루면 의미 있을 거예요!";
+                    badge = "1. ASK (브레인스토밍)";
+                    colorClass = "tag-ask";
+                }
+                else if(topic === '캐릭터 설정') {
+                    reply = "북극곰의 털 질감을 표현하려면 칫솔로 점토 표면을 두드려보세요. 눈은 검은 비즈를 사용하면 생동감이 살아나요.";
+                    badge = "2. CO-WORK (재료 추천)";
+                    colorClass = "tag-cowork";
+                }
+                else if(topic === '중간 동작 추가') {
+                    reply = "2번에서 4번으로 넘어갈 때 팔을 든 각도가 너무 커요. <strong>팔을 반쯤 든 동작</strong>을 3번에 넣으면 훨씬 부드러워질 거예요. (어니언 스키닝 기법)";
+                    badge = "3. RECONSTRUCT (기술 조언)";
+                    colorClass = "tag-reconstruct";
+                }
+
+                aiDiv.innerHTML = `<span class="step-tag ${colorClass}">${badge}</span><p>${reply}</p>`;
+                box.appendChild(aiDiv);
+                box.scrollTop = box.scrollHeight;
+                
+                // Mobile sidebar open
+                if(window.innerWidth < 768) toggleSidebar();
+            }, 600);
+        }
+
+        function sendUserMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if(!text) return;
+
+            const box = document.getElementById('chat-box');
+            const uDiv = document.createElement('div');
+            uDiv.className = 'chat-msg chat-user';
+            uDiv.innerHTML = text;
+            box.appendChild(uDiv);
+            input.value = '';
+            box.scrollTop = box.scrollHeight;
+
+            setTimeout(() => {
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'chat-msg chat-ai';
+                aiDiv.innerHTML = `<p>좋은 질문이에요! 그 부분에 대해 함께 더 고민해봐요. 🎨</p>`;
+                box.appendChild(aiDiv);
+                box.scrollTop = box.scrollHeight;
+            }, 800);
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('chat-sidebar');
+            const overlay = document.getElementById('mobile-overlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('open');
+        }
+
+        // Init
+        setStep(1);
+    </script>
+</body>
+</html>
